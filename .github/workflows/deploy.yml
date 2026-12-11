@@ -11,7 +11,7 @@ jobs:
       name: github-pages
     steps:
       - uses: actions/checkout@v4
-      - run: mkdir site && unzip -o site-part1.zip -d site && unzip -o site-part2.zip -d site
+      - run: mkdir site && for f in site-part1.zip site-part2.zip *" site-part2.zip"; do unzip -o "$f" -d site; done
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
