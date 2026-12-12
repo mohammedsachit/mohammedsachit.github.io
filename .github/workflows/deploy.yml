@@ -33,7 +33,7 @@ jobs:
             unzip -o -q "$z" -d _site || echo "skipped: $z"
           done
           if [ -d data ]; then mkdir -p _site/data && cp -r data/. _site/data/; fi
-          ls _site | head -50
+          echo "files in site: $(ls _site | wc -l)"
       - uses: actions/setup-node@v4
         with:
           node-version: 20
