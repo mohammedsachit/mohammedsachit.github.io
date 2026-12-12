@@ -19,6 +19,7 @@ jobs:
           fetch-depth: 0
       - name: Assemble site
         run: |
+          git config --global core.quotepath off
           mkdir -p _site
           rsync -a --exclude '.git' --exclude '.github' --exclude '_site' --exclude '*.zip' ./ _site/
           git ls-files '*.zip' | while read -r z; do echo "$(git log -1 --format=%ct -- "$z") $z"; done | sort -n | cut -d' ' -f2- | while read -r z; do echo "unzip $z"; unzip -o -q "$z" -d _site; done
