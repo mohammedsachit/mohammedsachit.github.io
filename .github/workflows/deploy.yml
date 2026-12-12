@@ -1,5 +1,8 @@
-name: deploy
-on: [push, workflow_dispatch]
+name: Deploy site
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
   pages: write
@@ -10,19 +13,34 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: build
+      - name: Assemble site
         run: |
-          mkdir site
-          git ls-files -z '*.zip' | while IFS= read -r -d '' f; do echo "$(git log -1 --format=%ct -- "$f") $f"; done | sort -n | cut -d' ' -f2- | while IFS= read -r f; do unzip -o "$f" -d site; done
-          if [ -d data ]; then cp -r data site/; fi
-      - uses: actions/configure-pages@v5
+          mkdir -p _site
+          rsync -a --exclude '.git' --exclude '.github' --exclude '_site' --exclude '*.zip' ./ _site/
+          git ls-files '*.zip' | while read -r z; do echo "$(git log -1 --format=%ct -- "$z") $z"; done | sort -n | cut -d' ' -f2- | while read -r z; do echo "unzip $z"; unzip -o -q "$z" -d _site; done
+          if [ -d data ]; then mkdir -p _site/data && cp -r data/. _site/data/; fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build Guard (files and scripts)
+        run: node _site/tools/guard.js _site
+      - name: Build Guard (browser, phone and desktop)
+        run: |
+          cd _site/tools && npm init -y >/dev/null && npm i playwright@1.47.2 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          node guard-browser.js ..
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
-      - uses: actions/deploy-pages@v4
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
