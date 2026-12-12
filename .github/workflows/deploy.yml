@@ -18,12 +18,22 @@ jobs:
         with:
           fetch-depth: 0
       - name: Assemble site
+        shell: bash
         run: |
           git config --global core.quotepath off
           mkdir -p _site
-          rsync -a --exclude '.git' --exclude '.github' --exclude '_site' --exclude '*.zip' ./ _site/
-          git ls-files '*.zip' | while read -r z; do echo "$(git log -1 --format=%ct -- "$z") $z"; done | sort -n | cut -d' ' -f2- | while read -r z; do echo "unzip $z"; unzip -o -q "$z" -d _site; done
+          git archive HEAD | tar -x -C _site
+          rm -rf _site/.github
+          find _site -maxdepth 1 -name '*.zip' -delete
+          git ls-files -z '*.zip' | while IFS= read -r -d '' z; do
+            t=$(git log -1 --format=%ct -- "$z")
+            printf '%s\t%s\n' "$t" "$z"
+          done | sort -n | cut -f2- | while IFS= read -r z; do
+            echo "unzip: $z"
+            unzip -o -q "$z" -d _site || echo "skipped: $z"
+          done
           if [ -d data ]; then mkdir -p _site/data && cp -r data/. _site/data/; fi
+          ls _site | head -50
       - uses: actions/setup-node@v4
         with:
           node-version: 20
